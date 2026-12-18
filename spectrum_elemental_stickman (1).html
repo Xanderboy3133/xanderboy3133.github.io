@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#090e18">
+<title>Spectrum 3D — First Person Elemental Trials</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090e18;color:#f4f7ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom);gap:5px;background:#0a101b}
+header{height:28px;flex:none;display:flex;align-items:center;justify-content:space-between;pointer-events:none}h1{font-size:17px;letter-spacing:2px;margin:0}#stage{font-size:10px;color:#c1cce0}
+.hud{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:7px}.panel{background:#172234d9;border:1px solid #52627b;border-radius:8px;padding:5px 8px;backdrop-filter:blur(8px)}.row{display:flex;justify-content:space-between;font-size:10px;margin-bottom:4px}.bar{height:7px;background:#080d15;border-radius:8px;overflow:hidden}.fill{height:100%;width:100%;background:linear-gradient(90deg,#35c978,#9cf2bd)}.foe{background:linear-gradient(90deg,#e74444,#ffb0a0)}
+#view{position:relative;flex:1;min-height:100px;border:1px solid #53647e;border-radius:10px;overflow:hidden;background:#18253b;touch-action:none}canvas{display:block;width:100%;height:100%;touch-action:none}
+#message{position:absolute;left:50%;top:9px;transform:translateX(-50%);padding:5px 10px;border-radius:20px;background:#080d18a8;color:#f2f6ff;font-size:11px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-align:center}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:#fff;z-index:4}
+#overlay{position:absolute;inset:0;z-index:5;background:#060a12dc;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px}.hidden{display:none!important}.card{max-width:440px}.card h2{font-size:clamp(23px,6vw,36px);margin:0 0 8px}.card p{font-size:13px;line-height:1.5;color:#d0dced}
+button{border:1px solid #6a7d9d;background:linear-gradient(#344965,#1c2b42);color:white;border-radius:10px;padding:10px 5px;font-size:12px;font-weight:750;touch-action:none;user-select:none;box-shadow:0 3px 9px #0006}button:active{filter:brightness(1.35);transform:translateY(1px)}.primary{background:linear-gradient(#477fc0,#244b7c);border-color:#a1c9f6;min-width:145px}
+#controls{flex:none;display:grid;grid-template-columns:1fr 1fr 1.2fr 1.2fr;gap:5px;align-items:stretch}
+.movegrid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,34px);gap:3px}
+.movegrid button{padding:0;font-size:14px}.movegrid .up{grid-column:2;grid-row:1}.movegrid .left{grid-column:1;grid-row:2}.movegrid .down{grid-column:2;grid-row:2}.movegrid .right{grid-column:3;grid-row:2}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:4px}.actions button{min-height:34px;padding:5px 2px;font-size:10px}
+#lookhint{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);font-size:10px;color:#e1e9f5;background:#101a2a99;padding:4px 9px;border-radius:15px;pointer-events:none;white-space:nowrap}
+#rotate{display:none;position:absolute;inset:0;background:#070c16eF;z-index:6;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:14px;line-height:1.5}
+.small{font-size:10px;color:#aebdd4;text-align:center;flex:none;min-height:13px}
+@media(orientation:landscape){#app{padding:4px 7px;gap:4px}header{height:20px}h1{font-size:14px}.hud{max-width:540px}.panel{padding:3px 7px}.row{font-size:9px;margin-bottom:2px}.bar{height:5px}#controls{position:absolute;bottom:8px;left:8px;right:8px;pointer-events:none;grid-template-columns:170px 1fr 1fr;align-items:end}#controls>*{pointer-events:auto}.movegrid{grid-template-rows:repeat(2,31px)}.actions{max-width:210px;justify-self:end}.small{position:absolute;right:8px;top:24px;background:#101a2a99;padding:3px 7px;border-radius:8px}#view{margin-bottom:74px}#message{top:5px}}
+@media(orientation:portrait) and (max-width:500px){#controls{grid-template-columns:1.05fr 1fr 1.2fr 1.2fr}.movegrid{grid-template-rows:repeat(2,31px)}.actions button{font-size:9px}#view{min-height:120px}}
+</style></head>
+<body>
+<main id="app">
+<header><h1>SPECTRUM <span style="color:#8dc4ff">FPS 3D</span></h1><div id="stage">ELEMENTAL TRIALS · LEVEL 1</div></header>
+<div class="hud">
+<div class="panel"><div class="row"><b>WHITE STICKMAN</b><span id="pText">120 / 120</span></div><div class="bar"><div class="fill" id="pBar"></div></div></div>
+<div class="panel"><div class="row"><b id="eName">RED · FIRE</b><span id="eText">70 / 70</span></div><div class="bar"><div class="fill foe" id="eBar"></div></div></div>
+</div>
+<section id="view"><canvas id="gl"></canvas><div id="message">Drag the arena to look around · use the controls to move</div><div id="flash"></div><div id="lookhint">DRAG TO LOOK · MOVE WITH THE D-PAD</div>
+<div id="overlay"><div class="card"><h2 id="title">SPECTRUM: FIRST PERSON</h2><p id="desc">Enter the arena in first person. Fight with fists and kicks, dodge powerful elemental attacks, and walk through to the next arena after each victory. White has no elemental powers.</p><button class="primary" id="start">ENTER ARENA</button></div></div>
+<div id="rotate">For the full control layout, rotate your phone sideways and enable Auto-rotate in Android Quick Settings. The game will also adapt if you stay in portrait.</div></section>
+<div id="controls">
+<div class="movegrid">
+<button class="up" data-hold="forward">▲</button><button class="left" data-hold="left">◀</button><button class="down" data-hold="back">▼</button><button class="right" data-hold="right">▶</button>
+</div>
+<div class="actions"><button id="jump">JUMP</button><button id="block">BLOCK</button></div>
+<div class="actions"><button id="punch" class="primary">PUNCH</button><button id="kick">KICK</button></div>
+<div class="actions"><button id="power" disabled title="White has no elemental power">NO POWER</button><button id="resetlook">RESET VIEW</button></div>
+</div>
+<div class="small">Keyboard: WASD move · Space jump · J punch · L kick · K block · drag / mouse to look</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=> {
+const $=id=>document.getElementById(id),view=$('view'),canvas=$('gl');
+if(!window.THREE){$('title').textContent='3D GRAPHICS NEED INTERNET';$('desc').textContent='Connect to the internet and reload so the 3D graphics library can load.';$('start').textContent='RELOAD';$('start').onclick=()=>location.reload();return;}
+const T=THREE;let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:true});}catch(err){$('title').textContent='3D GRAPHICS UNAVAILABLE';$('desc').textContent='This browser could not start 3D graphics. Try opening the game in Chrome with hardware acceleration available.';$('start').textContent='RELOAD';$('start').addEventListener('click',()=>location.reload());return;}renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.55));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+const scene=new T.Scene();scene.background=new T.Color(0x879bb6);scene.fog=new T.Fog(0x879bb6,18,48);
+const mat=(c,r=.55,m=.05)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const camera=new T.PerspectiveCamera(76,1,.06,100);camera.rotation.order='YXZ';
+// First-person forearms and fists stay in view, attached to the camera.
+const viewHands=new T.Group();camera.add(viewHands);
+const gloveMat=mat(0xf1f3f6,.48,.04), sleeveMat=mat(0x252d3b,.72,.05);
+function makeViewFist(x){
+ const g=new T.Group();viewHands.add(g);
+ const forearm=new T.Mesh(new T.CylinderGeometry(.105,.14,.48,12),sleeveMat);forearm.rotation.x=-.28;forearm.position.set(0,-.25,-.02);g.add(forearm);
+ const wrist=new T.Mesh(new T.CylinderGeometry(.09,.105,.13,12),gloveMat);wrist.position.set(0,-.02,-.03);g.add(wrist);
+ const fist=new T.Mesh(new T.SphereGeometry(.145,16,12),gloveMat);fist.scale.set(1,.9,1.12);fist.position.set(0,.09,-.08);g.add(fist);
+ g.position.set(x,-.42,-.78);return g;
+}
+const leftFist=makeViewFist(-.38),rightFist=makeViewFist(.38);
+scene.add(new T.HemisphereLight(0xe6f2ff,0x384154,1.35));
+const sun=new T.DirectionalLight(0xfff1d7,2.0);sun.position.set(-5,12,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-15;sun.shadow.camera.right=15;sun.shadow.camera.top=14;sun.shadow.camera.bottom=-14;scene.add(sun);
+const point=new T.PointLight(0x8abaff,1.1,22);point.position.set(0,5,0);scene.add(point);
+const floorMat=mat(0x485465,.88),wallMat=mat(0x29374c,.75),trimMat=mat(0x6c7e99,.4,.35);
+let arenaGroup=new T.Group();scene.add(arenaGroup);
+const stages=[
+{name:'RED',color:0xe94337,hp:74,dmg:14,element:'FIRE',desc:'A wide, fast fire wave races across the floor.',kind:'fire',fx:0xff451b},
+{name:'BLUE',color:0x398cff,hp:95,dmg:15,element:'ICE',desc:'A heavy freezing wave sweeps through the arena.',kind:'ice',fx:0x8beaff},
+{name:'YELLOW',color:0xf5d43c,hp:118,dmg:17,element:'SOLAR FLARE',desc:'A brilliant solar flash blinds you briefly.',kind:'sun',fx:0xffef85},
+{name:'GREEN',color:0x35c978,hp:140,dmg:18,element:'EARTH',desc:'A cluster of stone spikes erupts from the floor.',kind:'earth',fx:0x9a7951},
+{name:'ORANGE',color:0xff9138,hp:165,dmg:19,element:'LIGHTNING',desc:'Several lightning strikes hit marked points.',kind:'lightning',fx:0xffd04c},
+{name:'INDIGO',color:0x6554d9,hp:190,dmg:20,element:'GRAVITY',desc:'A powerful gravity field drags and slows you.',kind:'gravity',fx:0x9b8aff},
+{name:'VIOLET',color:0xc05be8,hp:220,dmg:21,element:'POISON',desc:'A large toxic cloud spreads across the arena.',kind:'poison',fx:0xc45bff},
+{name:'BLACK',color:0x171a24,hp:340,dmg:24,element:'VOID',desc:'The void repeatedly blacks out your vision and attacks from the darkness.',kind:'void',fx:0x272d42}
+];
+let level=0,state='intro',playerHP=120,enemyHP=74,enemyMax=74,enemy=null,enemyGroup=null,enemyParts=null;
+let pos=new T.Vector3(0,0,5),yaw=0,pitch=0,keys={},hold={},velY=0,onGround=true,block=false,punchCD=0,kickCD=0,enemyCD=1.5,powerCD=2.3,attackAnim=0,damageFlash=0,blindTime=0,blindPulses=0,voidPulseTimer=0,gravityTime=0,transitionTime=0,transitionNext=0,walkBob=0,last=0,lookPointer=null,lastX=0,lastY=0,dragMoved=false,effects=[],hazards=[],walkDir=new T.Vector3();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function buildArena(){
+ while(arenaGroup.children.length){const c=arenaGroup.children.pop();if(c.geometry)c.geometry.dispose();}
+ const floor=new T.Mesh(new T.PlaneGeometry(42,42),floorMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;arenaGroup.add(floor);
+ const grid=new T.GridHelper(40,40,0x9caec5,0x68788e);grid.position.y=.012;arenaGroup.add(grid);
+ // enclosing walls and glowing architectural trim
+ for(let z of [-10,10]){let w=new T.Mesh(new T.BoxGeometry(22,5,.55),wallMat);w.position.set(0,2.5,z);w.receiveShadow=true;arenaGroup.add(w);for(let x=-9;x<=9;x+=3){let col=new T.Mesh(new T.BoxGeometry(.24,4.5,.75),trimMat);col.position.set(x,2.3,z+(z<0?.34:-.34));col.castShadow=true;arenaGroup.add(col);}}
+ for(let x of [-10.7,10.7]){let w=new T.Mesh(new T.BoxGeometry(.55,5,20),wallMat);w.position.set(x,2.5,0);w.receiveShadow=true;arenaGroup.add(w);}
+ for(let x of [-7,0,7]){let light=new T.PointLight(0x9ecaff,1.6,12);light.position.set(x,4.4,-7);arenaGroup.add(light);let orb=new T.Mesh(new T.SphereGeometry(.13,12,10),new T.MeshBasicMaterial({color:0xc6e3ff}));orb.position.copy(light.position);arenaGroup.add(orb);}
+}
+function createEnemy(color){
+ const root=new T.Group();scene.add(root);let body=mat(color,.48,.08),dark=mat(0x202633,.48,.28),eye=mat(0x10141d,.3),jointMat=mat(0x202938,.6,.1);
+ function sphere(r,m,p){let o=new T.Mesh(new T.SphereGeometry(r,18,14),m);o.position.set(...p);o.castShadow=true;root.add(o);return o;}
+ function segment(a,b,r,m){let va=new T.Vector3(...a),vb=new T.Vector3(...b),d=vb.clone().sub(va);let o=new T.Mesh(new T.CylinderGeometry(r*.82,r,d.length(),12),m);o.position.copy(va).add(vb).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());o.castShadow=true;root.add(o);return o;}
+ sphere(.23,body,[0,2.25,0]);sphere(.035,eye,[-.08,2.29,.2]);sphere(.035,eye,[.08,2.29,.2]);
+ segment([0,2.02,0],[0,1.08,0],.13,body);
+ const armL=segment([-.07,1.91,0],[-.42,1.25,.04],.085,body),armR=segment([.07,1.91,0],[.42,1.25,.04],.085,body);
+ const legL=segment([-.08,1.08,0],[-.22,.12,.02],.095,body),legR=segment([.08,1.08,0],[.22,.12,.02],.095,body);
+ sphere(.13,jointMat,[0,1.08,0]);sphere(.105,jointMat,[-.42,1.25,.04]);sphere(.105,jointMat,[.42,1.25,.04]);
+ return {root,arms:[armL,armR],legs:[legL,legR],body};
+}
+function clearDynamic(){for(const e of effects)scene.remove(e.obj);for(const h of hazards)scene.remove(h.obj);effects=[];hazards=[];if(enemyGroup)scene.remove(enemyGroup);enemy=null;enemyGroup=null;}
+function setupFight(){
+ clearDynamic();buildArena();let s=stages[level];enemyGroup=createEnemy(s.color);enemy=enemyGroup;enemy.position.set(0,0,-4.6);
+ playerHP=Math.min(120+level*12,204);enemyHP=s.hp;enemyMax=s.hp;enemyCD=1.1;powerCD=2.8;punchCD=kickCD=0;blindTime=0;blindPulses=0;gravityTime=0;pos.set(0,0,5.8);yaw=0;pitch=0;velY=0;onGround=true;state='fight';
+ $('eName').textContent=s.name+' · '+s.element;$('message').textContent='Defeat '+s.name+'. '+s.desc;$('overlay').classList.add('hidden');$('power').disabled=true;$('power').textContent='NO POWER';hud();syncCamera();
+}
+function hud(){$('pText').textContent=Math.ceil(playerHP)+' / '+Math.min(120+level*12,204);$('eText').textContent=Math.ceil(enemyHP)+' / '+enemyMax;$('pBar').style.width=100*playerHP/Math.min(120+level*12,204)+'%';$('eBar').style.width=100*enemyHP/enemyMax+'%';$('stage').textContent=`ELEMENTAL TRIALS · LEVEL ${level+1} / 8`;}
+function syncCamera(){camera.position.set(pos.x,1.67+walkBob+Math.max(0,0),pos.z);camera.rotation.set(pitch,yaw,0,'YXZ');}
+function animateHands(){
+ const punch=attackAnim>0?Math.sin((.25-attackAnim)/.25*Math.PI):0;
+ rightFist.position.z=-.78-.48*punch;
+ rightFist.position.y=-.42+.08*punch;
+ leftFist.position.z=-.78;
+}
+function damagePlayer(n){if(block)n*=.28;playerHP=Math.max(0,playerHP-n);damageFlash=.22;hud();}
+function damageEnemy(n){enemyHP=Math.max(0,enemyHP-n);hud();makeBurst(enemy.position.x,1.5,enemy.position.z,0xffe4a0,7);}
+function makeBurst(x,y,z,color,count=12){let g=new T.Group();scene.add(g);let m=new T.MeshBasicMaterial({color});for(let i=0;i<count;i++){let p=new T.Mesh(new T.SphereGeometry(.055,7,6),m);p.position.set(0,0,0);p.userData.v=new T.Vector3((Math.random()-.5)*3,Math.random()*2.5,(Math.random()-.5)*3);g.add(p);}g.position.set(x,y,z);effects.push({obj:g,t:.55,particles:true});}
+function ring(x,z,color){let o=new T.Mesh(new T.TorusGeometry(.75,.07,8,32),new T.MeshBasicMaterial({color}));o.rotation.x=Math.PI/2;o.position.set(x,.04,z);scene.add(o);effects.push({obj:o,t:.7,ring:true});}
+function hazardBox(x,z,color,kind,scale=[3,.18,1],time=1.1){let o=new T.Mesh(new T.BoxGeometry(...scale),new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.65,transparent:true,opacity:.85}));o.position.set(x,.13,z);scene.add(o);hazards.push({obj:o,t:time,kind,hit:false});}
+function pillar(x,z){let o=new T.Mesh(new T.CylinderGeometry(.38,.58,3,7),mat(0x92714e,.95));o.position.set(x,-1.5,z);o.castShadow=true;scene.add(o);hazards.push({obj:o,t:1.1,kind:'pillar',hit:false});}
+function poisonCloud(x,z){let g=new T.Group();for(let i=0;i<12;i++){let m=new T.MeshStandardMaterial({color:0xb44be0,transparent:true,opacity:.34,roughness:1,emissive:0x48105b,emissiveIntensity:.35});let o=new T.Mesh(new T.SphereGeometry(.45+Math.random()*.28,12,10),m);o.position.set((Math.random()-.5)*2,Math.random()*1.4,(Math.random()-.5)*1.5);g.add(o);}g.position.set(x,0,z);scene.add(g);hazards.push({obj:g,t:3,kind:'poison',hit:false});}
+function enemyPower(){let s=stages[level];$('message').textContent=s.element+' ATTACK! '+s.desc;
+ switch(s.kind){
+ case'fire':for(let i=-1;i<=1;i++)hazardBox(0,pos.z-2+i*.7,s.fx,'line',[14,.22,.55],1.5);break;
+ case'ice':hazardBox(0,0,s.fx,'ice',[15,.4,2.3],1.5);break;
+ case'sun':blindTime=1.15;makeBurst(0,3,0,s.fx,36);damagePlayer(8);break;
+ case'earth':for(let i=-1;i<=1;i++)pillar(pos.x+i*1.15,pos.z-1.3);break;
+ case'lightning':for(let i=-1;i<=1;i++){let x=pos.x+i*1.3;ring(x,pos.z-1,0xffd04c);let o=new T.Mesh(new T.CylinderGeometry(.045,.15,5,7),new T.MeshBasicMaterial({color:0xffe57b}));o.position.set(x,2.4,pos.z-1);scene.add(o);hazards.push({obj:o,t:.5,kind:'bolt',hit:false});}break;
+ case'gravity':gravityTime=2.8;let g=new T.Mesh(new T.TorusGeometry(2,.11,10,40),new T.MeshBasicMaterial({color:0x9d8cff}));g.position.set(pos.x,1,pos.z);scene.add(g);effects.push({obj:g,t:1.8,ring:true});break;
+ case'poison':poisonCloud(pos.x,pos.z-1.2);break;
+ case'void':blindPulses=5;voidPulseTimer=0;break;
+ }
+}
+function playerHit(type){if(state!=='fight')return;if(type==='punch'){if(punchCD>0)return;punchCD=.42;attackAnim=.18;}else{if(kickCD>0)return;kickCD=.68;attackAnim=.25;}
+ const toEnemy=enemy.position.clone().sub(camera.position);const forward=new T.Vector3(0,0,-1).applyEuler(new T.Euler(0,yaw,0));const dist=toEnemy.length();toEnemy.y=0;toEnemy.normalize();const dot=forward.dot(toEnemy);
+ if(dist<2.5&&dot>.3){damageEnemy(type==='punch'?16:21);$('message').textContent=type==='punch'?'Punch connected!':'Heavy kick connected!';}else{$('message').textContent=type==='punch'?'Punch missed. Get closer and face the enemy.':'Kick missed. Turn toward your opponent.';}
+}
+function enemyMelee(){let d=enemy.position.distanceTo(pos);if(d<2.2){damagePlayer(12+level);$('message').textContent='Enemy landed a close-range strike!';}}
+function win(){state='transition';transitionTime=0;transitionNext=level+1;$('message').textContent=level===7?'BLACK DEFEATED — TRIAL COMPLETE':'VICTORY — WALKING TO THE NEXT ARENA';enemyGroup.visible=false;}
+function lose(){state='lost';$('overlay').classList.remove('hidden');$('title').textContent='DEFEATED';$('desc').textContent='The elemental fighter got the better of you. Try again: keep moving, turn to face them, and use block when they attack.';$('start').textContent='RETRY FIGHT';}
+function complete(){state='complete';$('overlay').classList.remove('hidden');$('title').textContent='SPECTRUM CHAMPION';$('desc').textContent='You defeated Black and completed all eight Elemental Trials. The white fighter conquered every color using skill, fists and kicks — no powers needed.';$('start').textContent='PLAY AGAIN';}
+function update(dt){
+ if(state==='fight'){
+ punchCD=Math.max(0,punchCD-dt);kickCD=Math.max(0,kickCD-dt);attackAnim=Math.max(0,attackAnim-dt);animateHands();enemyCD-=dt;powerCD-=dt;gravityTime=Math.max(0,gravityTime-dt);
+ const fwd=(hold.forward||keys.w||keys.ArrowUp?1:0)-(hold.back||keys.s||keys.ArrowDown?1:0),side=(hold.right||keys.d||keys.ArrowRight?1:0)-(hold.left||keys.a||keys.ArrowLeft?1:0);
+ let speed=gravityTime>0?2.1:4.6;let dx=Math.sin(yaw)*-fwd+Math.cos(yaw)*side,dz=-Math.cos(yaw)*fwd+Math.sin(yaw)*side;let len=Math.hypot(dx,dz)||1;
+ pos.x=clamp(pos.x+dx/len*speed*dt,-9.4,9.4);pos.z=clamp(pos.z+dz/len*speed*dt,-9.3,9.3);
+ if((keys[' ']||hold.jump)&&onGround){velY=5.6;onGround=false;hold.jump=false;}velY-=14*dt;pos.y+=velY*dt;if(pos.y<=0){pos.y=0;velY=0;onGround=true;}
+ walkBob=(Math.abs(fwd)+Math.abs(side)>.1&&onGround)?Math.sin(performance.now()*.012)*.035:0;syncCamera();
+ // Enemy approaches, faces player, and alternates melee and elemental abilities.
+ let toward=pos.clone().sub(enemy.position);toward.y=0;let dist=toward.length();if(dist>1.55){toward.normalize();enemy.position.addScaledVector(toward,Math.min(dist-1.45,(1.45+level*.06)*dt));}
+ enemy.lookAt(pos.x,enemy.position.y,pos.z);
+ if(dist<2.0&&enemyCD<=0){enemyMelee();enemyCD=1.25;}
+ if(powerCD<=0){enemyPower();powerCD=Math.max(3.5,6.8-level*.28);}
+ if(enemyHP<=0){win();}
+ if(playerHP<=0){lose();}
+ } else if(state==='transition'){
+ transitionTime+=dt;
+ // Walk through a lit passage into the next arena; no next-level button.
+ pos.z-=dt*3.2;syncCamera();
+ if(transitionTime>2.5){if(transitionNext>=stages.length){complete();}else{level=transitionNext;setupFight();}}
+ }
+ // hazards and particles update even during short effects
+ hazards=hazards.filter(h=>{h.t-=dt;const p=pos;
+  if(!h.hit&&h.kind==='line'){if(Math.abs(p.z-h.obj.position.z)<1.2&&Math.abs(p.x-h.obj.position.x)<7){damagePlayer(stages[level].dmg+5);h.hit=true;}}
+  if(!h.hit&&h.kind==='ice'){if(Math.abs(p.z)<1.5&&Math.abs(p.x)<7){damagePlayer(stages[level].dmg+5);h.hit=true;}}
+  if(!h.hit&&h.kind==='pillar'){if(Math.abs(p.x-h.obj.position.x)<.8&&Math.abs(p.z-h.obj.position.z)<.8){damagePlayer(stages[level].dmg+7);h.hit=true;}}
+  if(!h.hit&&h.kind==='bolt'){if(Math.abs(p.x-h.obj.position.x)<.8&&Math.abs(p.z-h.obj.position.z)<1.2){damagePlayer(stages[level].dmg+7);h.hit=true;}}
+  if(!h.hit&&h.kind==='poison'){if(Math.abs(p.x-h.obj.position.x)<2&&Math.abs(p.z-h.obj.position.z)<2){damagePlayer(4);h.hit=true;}}
+  if(h.t<=0){scene.remove(h.obj);return false;}return true;});
+ effects=effects.filter(e=>{e.t-=dt;if(e.particles)e.obj.children.forEach(o=>o.position.addScaledVector(o.userData.v,dt));if(e.ring)e.obj.scale.multiplyScalar(1+dt*1.4);if(e.t<=0){scene.remove(e.obj);return false;}return true;});
+ if(damageFlash>0){damageFlash-=dt;$('flash').style.background='#ff2929';$('flash').style.opacity=String(Math.min(.48,damageFlash*1.7));}
+ else if(blindTime>0){blindTime-=dt;$('flash').style.background='#fff';$('flash').style.opacity=String(.95);}
+ else if(blindPulses>0){voidPulseTimer-=dt;if(voidPulseTimer<=0){$('flash').style.background='#05070d';$('flash').style.opacity='.98';blindPulses--;voidPulseTimer=.48;}else if(voidPulseTimer<.25){$('flash').style.opacity='0';}}
+ else $('flash').style.opacity='0';
+}
+function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(view);resize();
+function animate(t){requestAnimationFrame(animate);let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);renderer.render(scene,camera);}requestAnimationFrame(animate);
+function start(){if(state==='intro'||state==='lost'||state==='complete'){level=0;setupFight();} }
+function launchGame(e){if(e){e.preventDefault();e.stopPropagation();}start();if(screen.orientation&&screen.orientation.lock){screen.orientation.lock('landscape').catch(()=>{});}}
+$('start').addEventListener('pointerup',launchGame);
+$('start').addEventListener('click',launchGame);
+document.querySelectorAll('[data-hold]').forEach(b=>{let k=b.dataset.hold;b.addEventListener('pointerdown',e=>{e.preventDefault();hold[k]=true;try{b.setPointerCapture(e.pointerId)}catch(_){}});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>hold[k]=false));});
+function bindTap(id,fn){$(id).addEventListener('pointerdown',e=>{e.preventDefault();fn();});}
+bindTap('jump',()=>{hold.jump=true;});bindTap('punch',()=>playerHit('punch'));bindTap('kick',()=>playerHit('kick'));bindTap('block',()=>{block=true;});['pointerup','pointercancel'].forEach(ev=>$('block').addEventListener(ev,()=>block=false));
+bindTap('resetlook',()=>{yaw=0;pitch=0;syncCamera();});
+addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=true;if(k==='j')playerHit('punch');if(k==='l')playerHit('kick');if(k==='k')block=true;if(k===' '||k.startsWith('Arrow'))e.preventDefault();});
+addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;if(k==='k')block=false;});
+view.addEventListener('pointerdown',e=>{if(e.target.closest('button')||!$('overlay').classList.contains('hidden'))return;lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;dragMoved=false;try{view.setPointerCapture(e.pointerId)}catch(_){}});
+view.addEventListener('pointermove',e=>{if(lookPointer!==e.pointerId)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(Math.abs(dx)+Math.abs(dy)>1)dragMoved=true;yaw-=dx*.006;pitch=clamp(pitch-dy*.005,-.95,.75);syncCamera();});
+function endLook(e){if(lookPointer===e.pointerId)lookPointer=null;}view.addEventListener('pointerup',endLook);view.addEventListener('pointercancel',endLook);
+addEventListener('contextmenu',e=>e.preventDefault());
+buildArena();camera.position.copy(pos).add(new T.Vector3(0,1.67,0));syncCamera();hud();
+if(matchMedia('(orientation:portrait)').matches){$('rotate').style.display='none';}
+addEventListener('orientationchange',()=>{resize();});
+})();
+</script></body></html>
